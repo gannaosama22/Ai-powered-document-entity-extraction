@@ -1,7 +1,7 @@
 # AI-Powered Document Entity Extraction
 
 This project currently contains an Enron email preprocessing notebook. It
-downloads a 1,000-row sample and performs cleaning, NLTK tokenization, and
+downloads a 10,000-row sample and performs cleaning, NLTK tokenization, and
 spaCy POS tagging. Those emails have no entity annotations; the notebook does
 not train or evaluate an NER model. Its cleaner also changes text, so use the
 original email text when character offsets need to refer to source text.
