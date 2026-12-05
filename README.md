@@ -1,106 +1,76 @@
-# AI-Powered Document Entity Extraction
+# AI-Powered Document Entity Extraction System
 
-This project currently contains an Enron email preprocessing notebook. It
-downloads a 10,000-row sample and performs cleaning, NLTK tokenization, and
-spaCy POS tagging. Those emails have no entity annotations; the notebook does
-not train or evaluate an NER model. Its cleaner also changes text, so use the
-original email text when character offsets need to refer to source text.
+Extracts **Person, Organization, Location, Date, Product and Reference Number** entities from emails and
+business documents, compares **spaCy (traditional NLP + rules)** with **Hugging Face `dslim/bert-base-NER`**,
+evaluates both against human annotations, and shows everything in a Streamlit website.
 
-## Baseline NER
+## Install and run
+```bash
+python -m venv venv && source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install -r requirements.txt                       # also installs en_core_web_sm
+streamlit run app.py
+```
+The first run with the Hugging Face model needs internet (about 400 MB download, cached afterwards).
+Without internet or without `torch`, the website still works with spaCy + rules and shows a clear warning.
+Everything runs on CPU; a GPU is used automatically if PyTorch sees one.
 
-`baseline_ner` provides two distinct paths:
-
-- **Pretrained inference:** spaCy's `en_core_web_sm` provides an immediately
-  usable English NER baseline. It has not been fine-tuned on Enron email.
-- **Supervised training:** `train.py` builds a new English NER model from
-  explicitly annotated JSONL. It does not create labels from raw emails.
-
-The pretrained model recognizes its own standard entity labels, including
-`PERSON`, `ORG`, `GPE`, `DATE`, `TIME`, `MONEY`, and `CARDINAL`. The project has
-not specified a custom label schema; training labels are taken from the
-annotation file.
-
-Install dependencies and the pretrained baseline:
-
-```powershell
-python -m pip install -r requirements.txt
-python -m spacy download en_core_web_sm
+## Structure
+```
+app.py                 Streamlit website (interface only)
+pipeline.py            extract_entities(): the single function the website calls
+preprocessing.py       header masking (used by NER) + demo preprocessing (display only)
+normalization.py       dates -> ISO, references -> upper case, product synonyms
+traditional_ner.py     spaCy NER + PhraseMatcher (PRODUCT) + regex (REFERENCE, DATE)
+transformer_ner.py     Hugging Face token-classification pipeline
+evaluation.py          original ner_eval logic (strict/lenient, naive/fixed) + runner + error examples
+visualization.py       charts and entity highlighting
+main.py                batch commands: predict, evaluate, mlflow
+tests/test_project.py  unit tests (python -m pytest tests)
+data/                  put emails.zip here
+results/               predictions, annotation files, evaluation CSVs
 ```
 
-Use the pretrained model or load a trained model directory:
-
-```python
-from baseline_ner import load_model, predict_entities
-
-nlp = load_model()  # pretrained en_core_web_sm; inference only
-entities = predict_entities("Enron contacted Alice Smith in Houston.", nlp)
-print(entities)
+## Batch workflow (your Enron dataset)
+```bash
+python main.py predict --data data/emails.zip --results results --with-hf   # slow on CPU
+# annotate results/annotation_documents.csv by hand -> fill results/ground_truth.csv
+python main.py evaluate --results results
+python main.py mlflow   --results results && mlflow ui --backend-store-uri sqlite:///results/mlflow.db
 ```
+To reuse results you already have, copy `annotation_documents.csv`, `ground_truth.csv` and the three
+`*_predictions.csv` files into `results/` (or set the `RESULTS_DIR` environment variable), then open the
+**Evaluation** page and click *Re-run evaluation*.
 
-Each result contains `text`, `label`, `start_char`, and `end_char`; offsets
-refer to the exact input string. To load a model produced by the training
-pipeline, pass its directory to `load_model("models/custom_ner")`.
+## How the website talks to the NLP code
+`app.py` calls `pipeline.extract_entities(text, model_choice, mask_headers)`. That function validates the text,
+masks header lines (same length), runs spaCy, the Hugging Face model and the rules, normalizes each entity and
+returns a list of dictionaries (`text, label, start, end, score, source, normalized`) plus timings and warnings.
+The app only formats that list. There are no stored or invented predictions anywhere.
 
-## Annotated training data
+## Example
+Input: `John Smith works at Microsoft in New York on January 15, 2025. Reference number INV-2025-104.`
 
-Create a UTF-8 JSONL file with one object per email. Character offsets use
-Python's zero-based, end-exclusive convention and must align with spaCy token
-boundaries. Use an empty entity list only when the text has been reviewed and
-contains no entities:
+Output measured with spaCy + rules (Hugging Face adds its own PER/ORG/LOC rows when the model is available):
 
-```json
-{"text":"Email Alice Smith about Enron.","entities":[{"start":6,"end":17,"label":"PERSON"},{"start":24,"end":29,"label":"ORG"}]}
-```
+| Entity | Label | Normalized | Found by |
+|---|---|---|---|
+| John Smith | PER | John Smith | spaCy |
+| Microsoft | ORG | Microsoft | spaCy |
+| New York | LOC | New York | spaCy |
+| January 15, 2025 | DATE | 2025-01-15 | spaCy, Rule-based |
+| INV-2025-104 | REFERENCE | INV-2025-104 | Rule-based |
 
-Missing labels, invalid offsets, overlapping spans, and token-misaligned spans
-are rejected with the source line number. Supply separate validation data, or
-the trainer will reserve a deterministic 20% split:
+## Design decisions
+- **Not used on purpose:** lowercasing, stop-word removal, stemming, lemmatization. NER relies on capital letters
+  and whole names; these steps would destroy that information and shift character positions. They are only
+  shown on the *Preprocessing* page for teaching.
+- **Used:** header masking (blank system lines, length unchanged), tokenization (inside spaCy), entity normalization.
+- **Not evaluated:** DATE (the ground truth contains no DATE annotations). Normalization quality is also unmeasured.
+- Evaluation numbers are only what `evaluation.py` computes from your CSV files. Ground truth comes from human
+  annotation; model predictions are never used as ground truth.
 
-```powershell
-python -m baseline_ner.train --train data/train.jsonl --validation data/validation.jsonl --output models/custom_ner --epochs 20
-```
-
-The trainer reports validation scores and saves the best checkpoint, including
-spaCy's model configuration, to the output directory. With no annotations,
-training cannot be run and no trained project model is produced.
-
-Run the focused checks from this folder:
-
-```powershell
-python -m unittest discover -s tests -v
-```
-<<<<<<< HEAD
-
-
-## Baseline experiments and predictions (Ahmed Ali)
-
-After the preprocessing notebook creates `cleaned_dataset.csv`, run inference
-and save predictions and experiment summaries:
-
-```powershell
-python -m pip install -r requirements.txt
-python -m spacy download en_core_web_sm
-python -m baseline_ner.experiments --input cleaned_dataset.csv --output-dir results
-```
-
-The script prefers `original_text` when that column exists (otherwise it uses
-`message`) so entity character offsets refer to the source email text. You can
-select a column explicitly with `--text-column`, process a smaller sample with
-`--limit 100`, or pass a trained spaCy model directory with `--model`.
-
-It creates:
-- `results/predictions.csv`: each predicted entity, its label, and character offsets.
-- `results/document_summary.csv`: entity count and text length for each email.
-- `results/experiment_results.csv`: predicted entity counts grouped by label.
-- `results/run_report.json`: model, input, document totals, and run notes.
-
-**Important project handoff status:** the supplied archive contains the
-Baseline implementation and a supervised training script, but it does not
-contain an annotated Enron dataset or a saved custom-trained checkpoint.
-Therefore the default experiment uses spaCy's pretrained `en_core_web_sm`
-baseline; it is inference-only and has not been fine-tuned on Enron. The
-training script can produce a custom checkpoint only after annotated JSONL
-training data is supplied. Do not report precision, recall, or F1 without
-gold-standard annotations.
-=======
->>>>>>> origin/main
+## Known limitations
+- Slash dates such as `01/02/2025` are read month-first (US style).
+- The Hugging Face model has no DATE, PRODUCT or REFERENCE labels.
+- The product list is small and energy-specific; reference rules cover common patterns only.
+- Predictions regenerated with header masking will differ from older, unmasked runs; compare both before drawing conclusions.
