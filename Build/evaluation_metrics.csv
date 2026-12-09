@@ -1,4 +1,0 @@
-Model,Scoring,Mode,TP,FP,FN,Precision,Recall,F1-Score
-spaCy,fixed,strict,405,137,175,0.7472,0.6983,0.7219
-Hugging Face,fixed,strict,376,248,204,0.6026,0.6483,0.6246
-Rule-based,fixed,strict,0,108,214,0.0,0.0,0.0
