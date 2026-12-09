@@ -1,0 +1,10 @@
+{
+    "dataset": "Enron emails",
+    "selected_documents": 10000,
+    "spacy_entities": 229485,
+    "huggingface_entities": 287656,
+    "rule_based_entities": 17523,
+    "reviewed_documents": 50,
+    "ground_truth_entities": 638,
+    "gpu_available": false
+}
