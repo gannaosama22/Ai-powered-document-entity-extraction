@@ -1,0 +1,21 @@
+Model,Label,Mode,TP,FP,FN,Precision,Recall,F1-Score
+spaCy,PER,strict,341,42,70,0.8903,0.8297,0.8589
+spaCy,PER,lenient,355,28,56,0.9269,0.8637,0.8942
+spaCy,ORG,strict,36,77,36,0.3186,0.5,0.3892
+spaCy,ORG,lenient,46,67,26,0.4071,0.6389,0.4973
+spaCy,LOC,strict,28,13,48,0.6829,0.3684,0.4786
+spaCy,LOC,lenient,28,13,48,0.6829,0.3684,0.4786
+spaCy,MISC,strict,0,5,21,0.0,0.0,0.0
+spaCy,MISC,lenient,0,5,21,0.0,0.0,0.0
+Hugging Face,PER,strict,295,84,116,0.7784,0.7178,0.7468
+Hugging Face,PER,lenient,348,31,63,0.9182,0.8467,0.881
+Hugging Face,ORG,strict,44,130,28,0.2529,0.6111,0.3577
+Hugging Face,ORG,lenient,57,117,15,0.3276,0.7917,0.4634
+Hugging Face,LOC,strict,37,25,39,0.5968,0.4868,0.5362
+Hugging Face,LOC,lenient,44,18,32,0.7097,0.5789,0.6377
+Hugging Face,MISC,strict,0,9,21,0.0,0.0,0.0
+Hugging Face,MISC,lenient,2,7,19,0.2222,0.0952,0.1333
+Rule-based,PRODUCT,strict,0,5,39,0.0,0.0,0.0
+Rule-based,PRODUCT,lenient,0,5,39,0.0,0.0,0.0
+Rule-based,REFERENCE,strict,0,103,175,0.0,0.0,0.0
+Rule-based,REFERENCE,lenient,0,103,175,0.0,0.0,0.0
